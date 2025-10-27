@@ -1,0 +1,72 @@
+# id_finder.py.txt - Sadece Gizli Kanal ID'sini Bulur
+
+from pyrogram import Client, filters
+import os
+import sys
+import asyncio
+import logging
+
+# --- LOG AYARLARI ---
+logging.basicConfig(level=logging.INFO, format='[%(asctime)s] %(levelname)s: %(message)s')
+logger = logging.getLogger("IDFinder")
+
+# --- ⚠️ ÇEVRE DEĞİŞKENLERİNDEN BİLGİ ALIMI ⚠️ ---
+# Bu değerler terminalde 'export API_ID="..."' komutuyla ayarlanmalıdır.
+
+try:
+    API_ID = int(os.environ.get("API_ID"))
+    API_HASH = os.environ.get("API_HASH")
+    
+except (TypeError, ValueError):
+    logger.error("\n--- HATA: API_ID ve API_HASH ortam değişkenleri ayarlanmadı! ---\n")
+    sys.exit(1)
+    
+SESSION_NAME = "my_id_session" 
+
+# Userbot Client'ı başlatılıyor
+app = Client(
+    SESSION_NAME,
+    api_id=API_ID,
+    api_hash=API_HASH
+)
+
+@app.on_message(filters.me & filters.private)
+async def find_channel_id_by_link(client, message):
+    """
+    Kullanım: Kendi hesabınızdan (Saved Messages veya özel sohbet),
+    /findid [davet_linki] şeklinde gönderin. 
+    """
+    
+    parts = message.text.split()
+    
+    if parts[0].lower() == "/findid" and len(parts) == 2:
+        invite_link = parts[1].strip()
+        logger.info(f"Davet linki ile ID aranıyor: {invite_link}")
+        
+        try:
+            chat_info = await client.join_chat(invite_link)
+            channel_id = chat_info.id
+            
+            # Sonucu terminale yazdırıyor
+            print("\n" * 3)
+            print("="*60)
+            print(f"✅ GİZLİ KANAL ID'Sİ BAŞARIYLA BULUNDU:")
+            print(f"   >>> {channel_id} <<<")
+            print("="*60)
+            
+            # İşlem bittiği için botu kapatıyoruz
+            await client.stop() 
+            
+            try:
+                await client.leave_chat(channel_id)
+            except Exception:
+                pass 
+
+        except Exception as e:
+            logger.error(f"Kanal ID'si bulunamadı veya katılamadı: {e}")
+            await client.stop()
+
+
+if __name__ == "__main__":
+    logger.info("ID Bulucu başlatılıyor...")
+    app.run()
